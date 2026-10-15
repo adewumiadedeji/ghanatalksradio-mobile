@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
-import {
-  View,
+import {  View,
   Text,
   TextInput,
   FlatList,
   Image,
   Pressable,
   StyleSheet,
-  SafeAreaView,
   ActivityIndicator,
   Linking,
-  Alert,
-} from 'react-native';
+  Alert,} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { COLORS, SPACING, RADIUS } from '../theme/colors';
 import { useSearchArticles } from '../services/queries';
@@ -19,6 +17,7 @@ import { useYoutubeVideos } from '../services/youtubeQueries';
 import { YoutubeVideoDto } from '../services/youtubeApi';
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus';
 import { BannerAdSlot } from '../components/ads/BannerAdSlot';
+import { useVideoLiveStore } from '../store/videoLiveStore';
 
 const FACEBOOK_URL = 'https://www.facebook.com/GhanaTalksRadio/';
 const INSTAGRAM_URL = 'https://www.instagram.com/ghanatalksradio/';
@@ -41,7 +40,10 @@ export default function DiscoverScreen({ navigation }: any) {
   // ever refresh on the very first mount, not on returning to the tab.
   useRefetchOnFocus(refetchVideos);
 
+  const isStudioLive = useVideoLiveStore((s) => s.isLive);
+
   const liveVideos = videoPages?.pages[0]?.live ?? [];
+  const isYoutubeChannelLive = liveVideos.length > 0;
   const liveIds = new Set(liveVideos.map((v) => v.videoId));
   const recentVideos = (videoPages?.pages.flatMap((p) => p.videos) ?? []).filter(
     (v) => !liveIds.has(v.videoId)
@@ -89,6 +91,39 @@ export default function DiscoverScreen({ navigation }: any) {
           ) : (
             <View style={{ gap: SPACING.lg }}>
               <BannerAdSlot />
+
+              {/* --- Watch Live ---
+                  Only rendered when something is actually live - previously
+                  this card showed unconditionally, and tapping it when
+                  nothing was live landed on a dead-end "Nothing live right
+                  now" message. isStudioLive is the native stream
+                  (LiveVideoScreen's own signal, shared via videoLiveStore);
+                  isYoutubeChannelLive is the already-fetched YouTube
+                  live-video signal this screen uses for its own YouTube
+                  section below - no new data source needed for either. */}
+              {(isStudioLive || isYoutubeChannelLive) && (
+                <Pressable
+                  style={styles.liveCard}
+                  onPress={() =>
+                    isStudioLive
+                      ? navigation.navigate('LiveVideo')
+                      : openVideo(liveVideos[0])
+                  }
+                >
+                  <View style={styles.liveCardIcon}>
+                    <Ionicons name="videocam" size={22} color="#fff" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.liveCardTitle}>Watch Live</Text>
+                    <Text style={styles.liveCardSubtitle}>
+                      {isStudioLive
+                        ? "Tap to watch the studio's live video broadcast"
+                        : 'Tap to watch the live stream on YouTube'}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color={COLORS.onSurfaceVariant} />
+                </Pressable>
+              )}
 
               {/* --- YouTube --- */}
               <View style={{ gap: SPACING.sm }}>
@@ -228,6 +263,26 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 15, color: COLORS.onSurface },
   listContent: { padding: SPACING.md, gap: SPACING.md },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: COLORS.onSurface },
+  liveCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    backgroundColor: COLORS.surfaceContainerLowest,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+  },
+  liveCardIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.error,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  liveCardTitle: { fontSize: 15, fontWeight: '700', color: COLORS.onSurface },
+  liveCardSubtitle: { fontSize: 12, color: COLORS.onSurfaceVariant, marginTop: 2 },
   videoRow: { gap: SPACING.sm },
   videoCard: { width: 160 },
   videoThumb: { width: 160, height: 96, borderRadius: RADIUS.md, backgroundColor: COLORS.surfaceContainer },

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, FlatList, Pressable, StyleSheet, SafeAreaView, Alert, ActivityIndicator, Modal, ScrollView } from 'react-native';
+import { View, Text, FlatList, Pressable, StyleSheet, Alert, ActivityIndicator, Modal, ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { COLORS, SPACING, RADIUS } from '../../theme/colors';
@@ -307,7 +308,7 @@ export default function RaffleScreen({ navigation }: any) {
     // close animation time to finish before the next modal starts
     // presenting.
     setDetailsRaffleSlug(null);
-    setTimeout(() => navigation.navigate('AuthModal', { screen: 'Login' }), 300);
+    setTimeout(() => navigation.navigate('AuthModal', { screen: 'Login', source: 'raffle' }), 300);
   };
 
   const anyPaidRaffle = (raffles ?? []).some((r) => r.entry_price !== null);
@@ -686,3 +687,5 @@ const styles = StyleSheet.create({
   stepperValue: { minWidth: 24, textAlign: 'center', fontSize: 15, fontWeight: '700', color: COLORS.onSurface },
   emptyText: { color: COLORS.onSurfaceVariant, textAlign: 'center', marginTop: SPACING.lg, fontSize: 14 },
 });
+
+

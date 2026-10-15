@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet, SafeAreaView, FlatList, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, Pressable, StyleSheet, FlatList, ActivityIndicator, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { COLORS, SPACING, RADIUS } from '../../theme/colors';
@@ -30,7 +31,7 @@ export default function PollsScreen({ navigation }: any) {
     if (!user) {
       Alert.alert('Sign in to vote', 'Create a free account or sign in to vote on this poll.', [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign In', onPress: () => navigation.navigate('AuthModal', { screen: 'Login' }) },
+        { text: 'Sign In', onPress: () => navigation.navigate('AuthModal', { screen: 'Login', source: 'polls' }) },
       ]);
       return;
     }

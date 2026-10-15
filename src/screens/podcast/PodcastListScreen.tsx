@@ -1,14 +1,12 @@
 import React from 'react';
-import {
-  View,
+import {  View,
   Text,
   Image,
   FlatList,
   Pressable,
   StyleSheet,
-  SafeAreaView,
-  ActivityIndicator,
-} from 'react-native';
+  ActivityIndicator,} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { COLORS, SPACING, RADIUS } from '../../theme/colors';
 import { useRadioStore } from '../../store/radioStore';

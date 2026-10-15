@@ -55,6 +55,17 @@ target 'GhanaTalksRadio' do
     nanopb
   ].each { |pod_name| pod pod_name, :modular_headers => true }
 
+  # Same modular-headers need as the Firebase pods above, hit by
+  # GoogleSignIn's own transitive dependency chain (added for social
+  # sign-in): AppCheckCore is a Swift pod that `@import`s RecaptchaInterop,
+  # which doesn't define a Clang module on its own - `pod install` fails
+  # this exact way otherwise ("cannot yet be integrated as static
+  # libraries ... does not define modules").
+  %w[
+    AppCheckCore
+    RecaptchaInterop
+  ].each { |pod_name| pod pod_name, :modular_headers => true }
+
   use_react_native!(
     :path => config[:reactNativePath],
     :hermes_enabled => false,
@@ -75,11 +86,23 @@ target 'GhanaTalksRadio' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
-    # installer.pods_project.targets.each do |target|
-    #   target.build_configurations.each do |config|
-    #     config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
-    #   end
-    # end
+    # Several pods (Firebase's internal privacy-bundle targets, Google
+    # Mobile Ads, RNDeviceInfo, RNCAsyncStorage) still declare their own
+    # IPHONEOS_DEPLOYMENT_TARGET as low as 9.0/12.0/13.0 in their podspecs -
+    # harmless with older Xcode, but Xcode 26's toolchain dropped support
+    # for anything below 15.0 outright ("range of supported deployment
+    # target versions is 15.0 to 27.0.x"), which fails the build before a
+    # single line of this app's own code even compiles. This app's own
+    # Podfile already targets 16.0 (see `platform :ios` above); this just
+    # forces every transitive pod target up to match instead of relying on
+    # each pod's own (now too-low) declared minimum.
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |config|
+        if config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 16.0
+          config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
+        end
+      end
+    end
 
     # Xcode 26's Clang (21) enables fmt's C++20 `consteval` codepath, which is
     # broken there and fails FMT_STRING expansions with "call to consteval

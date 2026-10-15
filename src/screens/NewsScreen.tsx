@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
-import {
-  View,
+import {  View,
   Text,
   Image,
   FlatList,
   Pressable,
   StyleSheet,
   ScrollView,
-  SafeAreaView,
-  ActivityIndicator,
-} from 'react-native';
+  ActivityIndicator,} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { Badge } from '../components/UI';
 import { ArticleDetailModal } from '../components/ArticleDetailModal';
@@ -60,7 +58,7 @@ export default function NewsScreen({ navigation }: any) {
 
   const handleBookmark = (articleId: string) => {
     if (!user) {
-      navigation.navigate('AuthModal', { screen: 'Login' });
+      navigation.navigate('AuthModal', { screen: 'Login', source: 'news' });
       return;
     }
     toggleBookmark(articleId);
@@ -113,7 +111,7 @@ export default function NewsScreen({ navigation }: any) {
             {!user && (
               <Pressable
                 style={styles.guestBanner}
-                onPress={() => navigation.navigate('AuthModal', { screen: 'Login' })}
+                onPress={() => navigation.navigate('AuthModal', { screen: 'Login', source: 'news' })}
               >
                 <Ionicons name="person-circle-outline" size={20} color={COLORS.onSecondaryContainer} />
                 <Text style={styles.guestBannerText}>

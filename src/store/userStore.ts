@@ -11,15 +11,22 @@ import {
   resetPassword,
   confirmPasswordResetPin,
   changePassword as changePasswordApi,
+  loginWithGoogleToken,
+  loginWithAppleToken,
+  loginWithFacebookToken,
   AuthResult,
 } from '../services/authApi';
+import { signInWithGoogle, signInWithApple, signInWithFacebook } from '../services/socialAuthService';
 
 interface UserState {
   user: UserInfo | null;
   hasHydrated: boolean;
   setUser: (user: UserInfo | null) => void;
   login: (email: string, password: string) => Promise<void>;
-  signUp: (name: string, email: string, password: string, phone?: string) => Promise<void>;
+  /** `source` tags which app screen/gate led here (e.g. "profile_tab",
+   * "news", "polls", "raffle", "login_screen") - see RootNavigator's
+   * AuthNavigator docblock for how it's threaded through navigation. */
+  signUp: (name: string, email: string, password: string, phone?: string, source?: string) => Promise<void>;
   /** Finishes the forced-reset flow for a legacy account (see authApi's
    * PasswordResetRequiredError) - sets a new password and starts a
    * session, same as a normal login. */
@@ -30,6 +37,13 @@ interface UserState {
   /** Changes the password for the currently-logged-in user, authenticated
    * via the existing session token rather than a reset ticket/PIN. */
   changePassword: (newPassword: string) => Promise<void>;
+  /** Each drives the matching native SDK (socialAuthService.ts) to get a
+   * token, then forwards it to the portal - covers both a brand-new
+   * account and a returning user signing back in, same as login()/
+   * signUp() combined, since the backend's single endpoint handles both. */
+  signInWithGoogle: () => Promise<void>;
+  signInWithApple: () => Promise<void>;
+  signInWithFacebook: () => Promise<void>;
   logout: () => Promise<void>;
   /** Permanently deletes the account server-side, then clears the local
    * session. Unlike logout(), this does NOT fall back to clearing the
@@ -81,8 +95,8 @@ export const useUserStore = create<UserState>()(
         set({ user: toUserInfo(result, INITIAL_POINTS) });
       },
 
-      signUp: async (name, email, password, phone) => {
-        const result = await registerUser(name, email, password, phone);
+      signUp: async (name, email, password, phone, source) => {
+        const result = await registerUser(name, email, password, phone, source);
         set({ user: toUserInfo(result, SIGNUP_BONUS_POINTS) });
       },
 
@@ -100,6 +114,24 @@ export const useUserStore = create<UserState>()(
         const user = get().user;
         if (!user) throw new Error('You must be signed in to change your password.');
         await changePasswordApi(user.token, newPassword);
+      },
+
+      signInWithGoogle: async () => {
+        const idToken = await signInWithGoogle();
+        const result = await loginWithGoogleToken(idToken);
+        set({ user: toUserInfo(result, result.isNewAccount ? SIGNUP_BONUS_POINTS : INITIAL_POINTS) });
+      },
+
+      signInWithApple: async () => {
+        const { identityToken, name } = await signInWithApple();
+        const result = await loginWithAppleToken(identityToken, name);
+        set({ user: toUserInfo(result, result.isNewAccount ? SIGNUP_BONUS_POINTS : INITIAL_POINTS) });
+      },
+
+      signInWithFacebook: async () => {
+        const accessToken = await signInWithFacebook();
+        const result = await loginWithFacebookToken(accessToken);
+        set({ user: toUserInfo(result, result.isNewAccount ? SIGNUP_BONUS_POINTS : INITIAL_POINTS) });
       },
 
       logout: async () => {

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, FlatList, StyleSheet, SafeAreaView, Pressable, Alert, ActivityIndicator, Switch, Linking } from 'react-native';
+import { View, Text, FlatList, StyleSheet, Pressable, Alert, ActivityIndicator, Switch, Linking } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, SPACING, RADIUS } from '../theme/colors';
 import { SecondaryButton } from '../components/UI';
 import { GuestGate } from '../components/GuestGate';
@@ -67,8 +68,8 @@ export default function ProfileScreen({ navigation }: any) {
           icon="person"
           title="Sign In to Your Profile"
           message="Create a free account to save articles, track your points, and manage your raffle entries."
-          onSignIn={() => navigation.navigate('AuthModal', { screen: 'Login' })}
-          onSignUp={() => navigation.navigate('AuthModal', { screen: 'SignUp' })}
+          onSignIn={() => navigation.navigate('AuthModal', { screen: 'Login', source: 'profile_tab' })}
+          onSignUp={() => navigation.navigate('AuthModal', { screen: 'SignUp', source: 'profile_tab' })}
         />
         <SecondaryButton
           title="Contact Support"
@@ -146,9 +147,14 @@ export default function ProfileScreen({ navigation }: any) {
               </View>
 
               <SecondaryButton
+                title="Wallet"
+                onPress={() => navigation.navigate('Wallet')}
+                style={{ marginTop: SPACING.md }}
+              />
+              <SecondaryButton
                 title="Change Password"
                 onPress={() => navigation.navigate('ChangePassword')}
-                style={{ marginTop: SPACING.md }}
+                style={{ marginTop: SPACING.sm }}
               />
               <SecondaryButton title="Log Out" onPress={handleLogout} style={{ marginTop: SPACING.sm }} />
               <SecondaryButton
@@ -224,7 +230,7 @@ export default function ProfileScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: COLORS.surface },
-  guestContactButton: { marginHorizontal: SPACING.xl, marginBottom: SPACING.xl },
+  guestContactButton: { marginHorizontal: SPACING.xl, marginBottom: SPACING.xl, width: '83%' },
   listContent: { padding: SPACING.md },
   screenTitle: { fontSize: 28, fontWeight: '700', color: COLORS.onSurface },
   profileCard: {

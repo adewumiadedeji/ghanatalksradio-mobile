@@ -10,10 +10,11 @@ import {
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { Card, PrimaryButton, InputGroup } from '../components/UI';
+import SocialSignInButtons from '../components/SocialSignInButtons';
 import { COLORS, SPACING } from '../theme/colors';
 import { useUserStore } from '../store/userStore';
 
-export default function SignUpScreen({ navigation }: any) {
+export default function SignUpScreen({ navigation, route }: any) {
   const signUp = useUserStore((s) => s.signUp);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -35,7 +36,7 @@ export default function SignUpScreen({ navigation }: any) {
     setErrorMessage('');
     setIsLoading(true);
     try {
-      await signUp(fullName, email, password, phone || undefined);
+      await signUp(fullName, email, password, phone || undefined, route?.params?.source);
       navigation.getParent()?.goBack();
     } catch (e) {
       setErrorMessage(e instanceof Error ? e.message : 'Sign up failed. Please try again.');
@@ -110,6 +111,11 @@ export default function SignUpScreen({ navigation }: any) {
             onPress={handleSubmit}
             loading={isLoading}
             style={{ marginTop: SPACING.sm }}
+          />
+
+          <SocialSignInButtons
+            onSuccess={() => navigation.getParent()?.goBack()}
+            onError={setErrorMessage}
           />
         </Card>
 

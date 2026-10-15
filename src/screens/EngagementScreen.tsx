@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
-import { View, Text, Pressable, StyleSheet, SafeAreaView, FlatList } from 'react-native';
+import { View, Text, Pressable, StyleSheet, FlatList } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { COLORS, SPACING, RADIUS } from '../theme/colors';
@@ -17,8 +18,13 @@ interface EngagementItem {
 const ALWAYS_ON_ITEMS: EngagementItem[] = [
   { label: 'Predictions', description: 'Call the score, earn points', icon: 'football', route: 'Predictions' },
   { label: 'Quizzes', description: 'Test what you know', icon: 'help-circle', route: 'Quizzes' },
+  { label: 'Surveys', description: 'Share your opinion, earn a reward', icon: 'clipboard', route: 'Surveys' },
   { label: 'Leaderboard', description: 'See who is on top', icon: 'trophy', route: 'Leaderboard' },
   { label: 'Polls', description: 'Vote and see what listeners think', icon: 'bar-chart', route: 'Polls' },
+  // Not a "play/win" feature like the rest of Arena, but there's no other
+  // obvious home for it in this app's current navigation - see
+  // JobsScreen's own docblock.
+  { label: 'Jobs', description: 'Browse jobs in Ghana and remote roles', icon: 'briefcase', route: 'Jobs' },
 ];
 
 const RAFFLE_ITEM: EngagementItem = {

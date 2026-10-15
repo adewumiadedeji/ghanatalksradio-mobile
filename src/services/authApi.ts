@@ -55,6 +55,10 @@ export interface AuthResult {
   user: AuthUser;
   token: string;
   expiresAt: string;
+  /** True only for social sign-in - the backend's message distinguishes a
+   * brand-new account from a returning user signing back in, since the
+   * same endpoint covers both (register() has no social equivalent). */
+  isNewAccount?: boolean;
 }
 
 /** Laravel's AuthController reads $request->input(), which parses a JSON
@@ -62,6 +66,17 @@ export interface AuthResult {
  * in the Authorization header (account.auth's EnsureAccountAuthenticated
  * has no query/body fallback, unlike the old CI backend did). */
 async function authRequest(method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, token?: string): Promise<any> {
+  const { data } = await authRequestWithMessage(method, path, body, token);
+  return data;
+}
+
+/** Same as authRequest(), but also hands back the envelope's own message - social sign-in needs this to tell a brand-new account from a returning one (see AuthResult.isNewAccount). */
+async function authRequestWithMessage(
+  method: 'GET' | 'POST',
+  path: string,
+  body?: Record<string, unknown>,
+  token?: string
+): Promise<{ data: any; message: string }> {
   const headers: Record<string, string> = { Accept: 'application/json', 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -80,7 +95,7 @@ async function authRequest(method: 'GET' | 'POST', path: string, body?: Record<s
   if (!json || json.status !== true) {
     throw new AuthApiError(json?.message || `Auth API request failed (${response.status})`, response.status);
   }
-  return json.data;
+  return { data: json.data, message: json.message };
 }
 
 function toAuthResult(data: any): AuthResult {
@@ -91,9 +106,10 @@ export async function registerUser(
   name: string,
   email: string,
   password: string,
-  phone?: string
+  phone?: string,
+  source?: string
 ): Promise<AuthResult> {
-  const data = await authRequest('POST', 'register', { name, email, password, phone: phone ?? '' });
+  const data = await authRequest('POST', 'register', { name, email, password, phone: phone ?? '', source: source ?? '' });
   return toAuthResult(data);
 }
 
@@ -144,4 +160,22 @@ export async function deleteAccount(_token: string): Promise<void> {
 export async function fetchMe(token: string): Promise<AuthUser> {
   const data = await authRequest('GET', 'me', undefined, token);
   return data.user;
+}
+
+/** idToken comes straight from Google Sign-In's native SDK (socialAuthService.ts) - this call never talks to Google itself, only forwards the token for the portal to verify. */
+export async function loginWithGoogleToken(idToken: string): Promise<AuthResult> {
+  const { data, message } = await authRequestWithMessage('POST', 'login/google', { id_token: idToken });
+  return { ...toAuthResult(data), isNewAccount: message === 'Registration successful' };
+}
+
+/** identityToken + name come from Apple's native Sign in with Apple flow - name is only ever non-null on a user's very FIRST authorization (socialAuthService.ts is responsible for persisting it locally for any later call, since Apple itself never resends it). */
+export async function loginWithAppleToken(identityToken: string, name?: string | null): Promise<AuthResult> {
+  const { data, message } = await authRequestWithMessage('POST', 'login/apple', { identity_token: identityToken, name: name ?? '' });
+  return { ...toAuthResult(data), isNewAccount: message === 'Registration successful' };
+}
+
+/** accessToken comes straight from Facebook Login's native SDK. */
+export async function loginWithFacebookToken(accessToken: string): Promise<AuthResult> {
+  const { data, message } = await authRequestWithMessage('POST', 'login/facebook', { access_token: accessToken });
+  return { ...toAuthResult(data), isNewAccount: message === 'Registration successful' };
 }

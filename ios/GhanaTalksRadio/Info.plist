@@ -20,8 +20,29 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.354924560496-djbsqus0kfke97q36l9naugjmb4hm65r</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>fb2143865586338392</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>FacebookAppID</key>
+	<string>2143865586338392</string>
+	<key>FacebookClientToken</key>
+	<string>a8aaef95ef59ceff60bc5c3cd521845c</string>
+	<key>FacebookDisplayName</key>
+	<string>GhanaTalksRadio</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSApplicationQueriesSchemes</key>
@@ -42,6 +63,12 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_dev._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>GhanaTalksRadio uses your local network in development to connect to the Metro bundler for live reloading.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>GhanaTalksRadio uses your approximate location to show which country and region are tuning in on our live listeners map. This is optional and never affects playback.</string>
 	<key>RCTNewArchEnabled</key>
@@ -50,6 +77,23 @@
 	<array>
 		<string>Ionicons.ttf</string>
 	</array>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default Configuration</string>
+					<key>UISceneDelegateClassName</key>
+					<string>SceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

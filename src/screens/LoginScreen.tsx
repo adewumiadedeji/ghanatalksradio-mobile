@@ -10,11 +10,12 @@ import {
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { Card, PrimaryButton, InputGroup } from '../components/UI';
+import SocialSignInButtons from '../components/SocialSignInButtons';
 import { COLORS, SPACING } from '../theme/colors';
 import { useUserStore } from '../store/userStore';
 import { PasswordResetRequiredError } from '../services/authApi';
 
-export default function LoginScreen({ navigation }: any) {
+export default function LoginScreen({ navigation, route }: any) {
   const login = useUserStore((s) => s.login);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -116,12 +117,20 @@ export default function LoginScreen({ navigation }: any) {
             loading={isLoading}
             style={{ marginTop: SPACING.sm }}
           />
+
+          <SocialSignInButtons
+            onSuccess={() => navigation.getParent()?.goBack()}
+            onError={setErrorMessage}
+          />
         </Card>
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>
             Don't have an account?{' '}
-            <Text style={styles.link} onPress={() => navigation.navigate('SignUp')}>
+            <Text
+              style={styles.link}
+              onPress={() => navigation.navigate('SignUp', { source: route?.params?.source ?? 'login_screen' })}
+            >
               Create an Account
             </Text>
           </Text>

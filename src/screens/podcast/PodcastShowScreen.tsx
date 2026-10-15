@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
-import {
-  View,
+import {  View,
   Text,
   Image,
   FlatList,
   Pressable,
   StyleSheet,
-  SafeAreaView,
   ActivityIndicator,
-  Linking,
-} from 'react-native';
+  Linking,} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { COLORS, SPACING, RADIUS } from '../../theme/colors';
 import { usePodcastShowEpisodes } from '../../services/podcastQueries';

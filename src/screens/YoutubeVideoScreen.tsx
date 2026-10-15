@@ -1,62 +1,13 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, Pressable, Linking } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
+import KeepAwake from 'react-native-keep-awake';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { COLORS, SPACING } from '../theme/colors';
 import { useRadioStore } from '../store/radioStore';
-
-// Error codes the YouTube IFrame Player API reports via onError - 101/150
-// mean the video's owner has disabled embedding for it (nothing fixable
-// client-side), 100 means it's been removed/is private, 2 is a bad
-// parameter, 5 is an HTML5 player error. Any of these means "fall back to
-// opening it directly on YouTube" rather than showing a dead player.
-const UNPLAYABLE_ERROR_CODES = new Set([2, 5, 100, 101, 150]);
-
-/**
- * Loading a bare `youtube.com/embed/<id>` URL as the WebView's top-level
- * page (rather than as an <iframe> inside an actual HTML document) gives
- * YouTube's player no valid page origin to check against, which YouTube's
- * player rejects with "Error 153: Video player configuration error." Using
- * the real IFrame Player API inside a local HTML document (with a
- * same-site `origin` and a JS onError hook) fixes that and lets us detect
- * the small number of videos that genuinely can't be embedded (uploader
- * disabled it) so we can offer a working fallback instead of a dead player.
- */
-function buildEmbedHtml(videoId: string) {
-  return `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-        <style>
-          html, body { margin: 0; padding: 0; background: #000; height: 100%; }
-          #player { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-        </style>
-      </head>
-      <body>
-        <div id="player"></div>
-        <script>
-          var tag = document.createElement('script');
-          tag.src = "https://www.youtube.com/iframe_api";
-          document.getElementsByTagName('script')[0].parentNode.insertBefore(tag, document.getElementsByTagName('script')[0]);
-
-          function onYouTubeIframeAPIReady() {
-            new YT.Player('player', {
-              videoId: '${videoId}',
-              playerVars: { autoplay: 1, playsinline: 1, origin: 'https://ghanatalksradio.com' },
-              events: {
-                onError: function (e) {
-                  window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'error', code: e.data }));
-                }
-              }
-            });
-          }
-        </script>
-      </body>
-    </html>
-  `;
-}
+import { buildYoutubeEmbedHtml, YOUTUBE_UNPLAYABLE_ERROR_CODES } from '../utils/youtubeEmbed';
 
 export default function YoutubeVideoScreen({ route, navigation }: any) {
   const { videoId, title } = route.params as { videoId: string; title: string };
@@ -84,10 +35,24 @@ export default function YoutubeVideoScreen({ route, navigation }: any) {
     }, [])
   );
 
+  // The WebView-embedded YouTube player only advances while the screen is
+  // actually on and the app is foregrounded - unlike react-native-track-player's
+  // native background audio session (radioService.ts), there's no OS-level
+  // mechanism keeping this alive, so the device's normal screen-sleep timer
+  // was blacking out/pausing video mid-watch. Keep the screen awake only
+  // while this screen is focused; deactivating on blur/unmount lets the
+  // device sleep normally everywhere else in the app.
+  useFocusEffect(
+    useCallback(() => {
+      KeepAwake.activate();
+      return () => KeepAwake.deactivate();
+    }, [])
+  );
+
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
-      if (data.type === 'error' && UNPLAYABLE_ERROR_CODES.has(data.code)) {
+      if (data.type === 'error' && YOUTUBE_UNPLAYABLE_ERROR_CODES.has(data.code)) {
         setUnplayable(true);
       }
     } catch {
@@ -121,7 +86,7 @@ export default function YoutubeVideoScreen({ route, navigation }: any) {
           // than about:blank/null) - without it, the 'origin' playerVar
           // below has nothing real to match against and YouTube's player
           // rejects it the same way a bare embed URL does.
-          source={{ html: buildEmbedHtml(videoId), baseUrl: 'https://ghanatalksradio.com' }}
+          source={{ html: buildYoutubeEmbedHtml(videoId), baseUrl: 'https://ghanatalksradio.com' }}
           originWhitelist={['*']}
           allowsInlineMediaPlayback
           allowsFullscreenVideo

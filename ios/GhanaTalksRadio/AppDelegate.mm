@@ -3,6 +3,9 @@
 #import <React/RCTBundleURLProvider.h>
 #import <React/RCTLinkingManager.h>
 #import <Firebase.h>
+#import <AuthenticationServices/AuthenticationServices.h>
+#import <SafariServices/SafariServices.h>
+#import <FBSDKCoreKit/FBSDKCoreKit-Swift.h>
 
 @implementation AppDelegate
 
@@ -25,7 +28,36 @@
   // They will be passed down to the ViewController used by React Native.
   self.initialProps = @{};
 
+  // The actual UIWindow is now built by SceneDelegate instead (see that
+  // file's own comment) - the iOS 27 SDK hard-requires UIScene adoption to
+  // launch at all, and RCTAppDelegate's own default window-loading path
+  // (this flag left YES) builds a window from [UIScreen mainScreen].bounds
+  // that's never attached to any UIWindowScene.
+  self.automaticallyLoadReactNativeWindow = NO;
+
+  [[FBSDKApplicationDelegate sharedInstance] application:application
+                             didFinishLaunchingWithOptions:launchOptions];
+
   return [super application:application didFinishLaunchingWithOptions:launchOptions];
+}
+
+// Facebook Login's redirect back into the app (fb2143865586338392://...)
+// lands here - without forwarding it to FBSDKApplicationDelegate, the
+// native SDK never learns the login completed and LoginManager's promise
+// hangs forever (exactly the "spinning, no error" symptom). Checked first
+// and returns early on YES so RCTLinkingManager (ghanatalksradio.com
+// custom-scheme deep links, if any are ever added) never intercepts a
+// Facebook SSO callback and breaks it - see react-native-fbsdk-next's own
+// setup docs for why the ordering matters.
+- (BOOL)application:(UIApplication *)app
+            openURL:(NSURL *)url
+            options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options
+{
+  if ([[FBSDKApplicationDelegate sharedInstance] application:app openURL:url options:options]) {
+    return YES;
+  }
+
+  return [RCTLinkingManager application:app openURL:url options:options];
 }
 
 // Universal Links land here (see GhanaTalksRadio.entitlements' associated

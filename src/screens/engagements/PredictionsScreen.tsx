@@ -1,18 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  View,
+import {  View,
   Text,
   FlatList,
   Pressable,
   StyleSheet,
-  SafeAreaView,
   ActivityIndicator,
   Alert,
   TextInput,
   Modal,
   KeyboardAvoidingView,
-  Platform,
-} from 'react-native';
+  Platform,} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { COLORS, SPACING, RADIUS } from '../../theme/colors';
 import { PrimaryButton } from '../../components/UI';
@@ -120,7 +118,11 @@ export default function PredictionsScreen({ navigation }: any) {
       await predictFixture(active.slug, fixture.id, home, away, user?.token, guestToken);
       await loadDetail(active.slug);
     } catch (e) {
-      Alert.alert("Couldn't submit prediction", e instanceof Error ? e.message : 'Please try again.');
+      if(!user){
+        navigation.navigate('AuthModal', { screen: 'Login', source: 'profile_tab' })
+      }else{
+        Alert.alert("Couldn't submit prediction", e instanceof Error ? e.message : 'Please try again.');
+      }
     } finally {
       setSubmittingFixtureId(null);
     }

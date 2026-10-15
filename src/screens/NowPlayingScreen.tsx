@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
-import {
-  View,
+import {  View,
   Text,
   Image,
   Pressable,
   StyleSheet,
-  SafeAreaView,
   ActivityIndicator,
   ScrollView,
-  Linking,
-} from 'react-native';
+  Linking,} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Slider from '@react-native-community/slider';
 import { useProgress } from 'react-native-track-player';
 import Ionicons from 'react-native-vector-icons/Ionicons';
