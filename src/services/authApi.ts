@@ -16,6 +16,7 @@
  * confusing 404.
  */
 import { STREAMING_API_BASE_URL } from './streamingApi';
+import { clearPendingReferralCode, getPendingReferralCode, normalizeReferralCode } from '../utils/pendingReferral';
 
 const AUTH_BASE_URL = `${STREAMING_API_BASE_URL}/api/auth`;
 
@@ -102,14 +103,30 @@ function toAuthResult(data: any): AuthResult {
   return { user: data.user, token: data.token, expiresAt: data.expires_at };
 }
 
+/**
+ * `referralCode` is what the member typed on the sign-up form; with none, a
+ * code the app remembered from a shared link (utils/pendingReferral.ts) is
+ * used. The pending code is cleared once the account exists - an unknown
+ * code never fails sign-up server-side, it just earns no bonus.
+ */
 export async function registerUser(
   name: string,
   email: string,
   password: string,
   phone?: string,
-  source?: string
+  source?: string,
+  referralCode?: string
 ): Promise<AuthResult> {
-  const data = await authRequest('POST', 'register', { name, email, password, phone: phone ?? '', source: source ?? '' });
+  const code = normalizeReferralCode(referralCode) ?? (await getPendingReferralCode());
+  const data = await authRequest('POST', 'register', {
+    name,
+    email,
+    password,
+    phone: phone ?? '',
+    source: source ?? '',
+    referral_code: code ?? '',
+  });
+  await clearPendingReferralCode();
   return toAuthResult(data);
 }
 
@@ -164,18 +181,24 @@ export async function fetchMe(token: string): Promise<AuthUser> {
 
 /** idToken comes straight from Google Sign-In's native SDK (socialAuthService.ts) - this call never talks to Google itself, only forwards the token for the portal to verify. */
 export async function loginWithGoogleToken(idToken: string): Promise<AuthResult> {
-  const { data, message } = await authRequestWithMessage('POST', 'login/google', { id_token: idToken });
+  const referral_code = (await getPendingReferralCode()) ?? '';
+  const { data, message } = await authRequestWithMessage('POST', 'login/google', { id_token: idToken, referral_code });
+  await clearPendingReferralCode();
   return { ...toAuthResult(data), isNewAccount: message === 'Registration successful' };
 }
 
 /** identityToken + name come from Apple's native Sign in with Apple flow - name is only ever non-null on a user's very FIRST authorization (socialAuthService.ts is responsible for persisting it locally for any later call, since Apple itself never resends it). */
 export async function loginWithAppleToken(identityToken: string, name?: string | null): Promise<AuthResult> {
-  const { data, message } = await authRequestWithMessage('POST', 'login/apple', { identity_token: identityToken, name: name ?? '' });
+  const referral_code = (await getPendingReferralCode()) ?? '';
+  const { data, message } = await authRequestWithMessage('POST', 'login/apple', { identity_token: identityToken, name: name ?? '', referral_code });
+  await clearPendingReferralCode();
   return { ...toAuthResult(data), isNewAccount: message === 'Registration successful' };
 }
 
 /** accessToken comes straight from Facebook Login's native SDK. */
 export async function loginWithFacebookToken(accessToken: string): Promise<AuthResult> {
-  const { data, message } = await authRequestWithMessage('POST', 'login/facebook', { access_token: accessToken });
+  const referral_code = (await getPendingReferralCode()) ?? '';
+  const { data, message } = await authRequestWithMessage('POST', 'login/facebook', { access_token: accessToken, referral_code });
+  await clearPendingReferralCode();
   return { ...toAuthResult(data), isNewAccount: message === 'Registration successful' };
 }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import { Card, PrimaryButton, InputGroup } from '../components/UI';
 import SocialSignInButtons from '../components/SocialSignInButtons';
 import { COLORS, SPACING } from '../theme/colors';
 import { useUserStore } from '../store/userStore';
+import { getPendingReferralCode } from '../utils/pendingReferral';
 
 export default function SignUpScreen({ navigation, route }: any) {
   const signUp = useUserStore((s) => s.signUp);
@@ -20,9 +21,17 @@ export default function SignUpScreen({ navigation, route }: any) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
+  const [referralCode, setReferralCode] = useState('');
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  // A code remembered from a shared link, so a friend who arrived through one doesn't have to type it.
+  useEffect(() => {
+    getPendingReferralCode().then((code) => {
+      if (code) setReferralCode((current) => current || code);
+    });
+  }, []);
 
   const handleSubmit = async () => {
     if (!fullName || !email || !password) {
@@ -36,7 +45,7 @@ export default function SignUpScreen({ navigation, route }: any) {
     setErrorMessage('');
     setIsLoading(true);
     try {
-      await signUp(fullName, email, password, phone || undefined, route?.params?.source);
+      await signUp(fullName, email, password, phone || undefined, route?.params?.source, referralCode || undefined);
       navigation.getParent()?.goBack();
     } catch (e) {
       setErrorMessage(e instanceof Error ? e.message : 'Sign up failed. Please try again.');
@@ -95,6 +104,14 @@ export default function SignUpScreen({ navigation, route }: any) {
             value={phone}
             onChangeText={setPhone}
             keyboardType="phone-pad"
+          />
+
+          <InputGroup
+            label="Referral Code (optional)"
+            placeholder="Got a code from a friend?"
+            value={referralCode}
+            onChangeText={setReferralCode}
+            autoCapitalize="characters"
           />
 
           <Pressable style={styles.checkboxRow} onPress={() => setAgreeTerms((v) => !v)}>

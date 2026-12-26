@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet, Alert, ActivityIndicator, Modal, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { COLORS, SPACING, RADIUS } from '../../theme/colors';
 import { PrimaryButton } from '../../components/UI';
+import ShareReferralButton from '../../components/ShareReferralButton';
 import { useUserStore } from '../../store/userStore';
 import {
   useActiveRaffles,
@@ -143,7 +144,7 @@ function PayButton({
   );
 }
 
-export default function RaffleScreen({ navigation }: any) {
+export default function RaffleScreen({ navigation, route }: any) {
   const { data: raffles, isLoading, isError, refetch: refetchRaffles } = useActiveRaffles();
   const user = useUserStore((s) => s.user);
 
@@ -163,6 +164,21 @@ export default function RaffleScreen({ navigation }: any) {
   const rulesRaffle = (raffles ?? []).find((r) => r.slug === rulesRaffleSlug) ?? null;
   const [detailsRaffleSlug, setDetailsRaffleSlug] = useState<string | null>(null);
   const detailsRaffle = (raffles ?? []).find((r) => r.slug === detailsRaffleSlug) ?? null;
+
+  // Opened from a link or a push for one specific raffle: open its details as
+  // soon as the active raffles have loaded. Each linked slug is handled once,
+  // so closing the details isn't undone by a later refetch.
+  const linkedSlug: string | undefined = route?.params?.slug;
+  const handledLinkedSlug = useRef<string | null>(null);
+  useEffect(() => {
+    if (!linkedSlug || !raffles || handledLinkedSlug.current === linkedSlug) return;
+    handledLinkedSlug.current = linkedSlug;
+    if (raffles.some((r) => r.slug === linkedSlug)) {
+      setDetailsRaffleSlug(linkedSlug);
+    } else {
+      Alert.alert('Raffle not available', 'This raffle has ended or is no longer open.');
+    }
+  }, [linkedSlug, raffles]);
   // Set right before navigating to AuthModal when a guest taps "Enter
   // Raffle" on a free-entry raffle - only for free entry, never paid,
   // so signing up never silently spends real money on the guest's
@@ -340,6 +356,7 @@ export default function RaffleScreen({ navigation }: any) {
                 </Pressable>
               </View>
             </View>
+            <ShareReferralButton context="Enter the raffle" />
           </View>
         }
         ListEmptyComponent={

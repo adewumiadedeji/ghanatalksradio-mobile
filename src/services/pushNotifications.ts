@@ -82,20 +82,31 @@ function goToNowPlaying() {
   navigateWhenReady('NowPlaying');
 }
 
-/** Polls have no dedicated screen yet (they're embedded elsewhere, not their own stack route) - falls back to NowPlaying rather than a broken navigate() call. */
-function goToEngagementScreen(engagementType: string | undefined) {
+/**
+ * Opens the screen for what just launched - and, when the push says which one
+ * (`slug`), that exact raffle/quiz/prediction rather than the list. An older
+ * server sends no slug, which just opens the list as before. A type this
+ * build doesn't know lands on the Arena tab where launches live, never on the
+ * live player: opening NowPlaying for an engagement push read as "it started
+ * the radio" and was the old fallback for polls.
+ */
+function goToEngagementScreen(engagementType: string | undefined, slug?: string) {
+  const params = slug ? { slug } : undefined;
   switch (engagementType) {
     case 'raffle':
-      navigateWhenReady('Raffle');
+      navigateWhenReady('Raffle', params);
       return;
     case 'quiz':
-      navigateWhenReady('Quizzes');
+      navigateWhenReady('Quizzes', params);
       return;
     case 'prediction':
-      navigateWhenReady('Predictions');
+      navigateWhenReady('Predictions', params);
+      return;
+    case 'poll':
+      navigateWhenReady('Polls');
       return;
     default:
-      goToNowPlaying();
+      navigateWhenReady('Main', { screen: 'Arena' });
   }
 }
 
@@ -119,7 +130,7 @@ function handleNotificationTap(data: Record<string, string> | undefined) {
   }
 
   if (data?.type === 'engagement') {
-    goToEngagementScreen(data.engagement_type);
+    goToEngagementScreen(data.engagement_type, data.slug);
     return;
   }
 
@@ -191,7 +202,7 @@ export async function initPushNotifications() {
       if (data?.type === 'engagement') {
         Alert.alert(title, body, [
           { text: 'Not now', style: 'cancel' },
-          { text: 'View', onPress: () => goToEngagementScreen(data.engagement_type) },
+          { text: 'View', onPress: () => goToEngagementScreen(data.engagement_type, data.slug) },
         ]);
         return;
       }

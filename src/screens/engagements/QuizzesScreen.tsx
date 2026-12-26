@@ -21,7 +21,7 @@ import {
   QuizResultDto,
 } from '../../services/quizApi';
 
-export default function QuizzesScreen({ navigation }: any) {
+export default function QuizzesScreen({ navigation, route }: any) {
   const user = useUserStore((s) => s.user);
   const [quizzes, setQuizzes] = useState<QuizSummaryDto[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,6 +47,14 @@ export default function QuizzesScreen({ navigation }: any) {
       Alert.alert("Couldn't open quiz", e instanceof Error ? e.message : 'Please try again.');
     }
   };
+
+  // Opened from a link or a push for one specific quiz: open it directly.
+  const linkedSlug: string | undefined = route?.params?.slug;
+  useEffect(() => {
+    if (linkedSlug) openQuiz(linkedSlug);
+    // openQuiz is recreated every render; only a new link should re-run this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedSlug]);
 
   const handleSubmit = async () => {
     if (!activeQuiz) return;

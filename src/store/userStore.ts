@@ -26,7 +26,7 @@ interface UserState {
   /** `source` tags which app screen/gate led here (e.g. "profile_tab",
    * "news", "polls", "raffle", "login_screen") - see RootNavigator's
    * AuthNavigator docblock for how it's threaded through navigation. */
-  signUp: (name: string, email: string, password: string, phone?: string, source?: string) => Promise<void>;
+  signUp: (name: string, email: string, password: string, phone?: string, source?: string, referralCode?: string) => Promise<void>;
   /** Finishes the forced-reset flow for a legacy account (see authApi's
    * PasswordResetRequiredError) - sets a new password and starts a
    * session, same as a normal login. */
@@ -95,8 +95,8 @@ export const useUserStore = create<UserState>()(
         set({ user: toUserInfo(result, INITIAL_POINTS) });
       },
 
-      signUp: async (name, email, password, phone, source) => {
-        const result = await registerUser(name, email, password, phone, source);
+      signUp: async (name, email, password, phone, source, referralCode) => {
+        const result = await registerUser(name, email, password, phone, source, referralCode);
         set({ user: toUserInfo(result, SIGNUP_BONUS_POINTS) });
       },
 

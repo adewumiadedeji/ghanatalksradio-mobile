@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { COLORS, SPACING, RADIUS } from '../../theme/colors';
 import { PrimaryButton } from '../../components/UI';
+import ShareReferralButton from '../../components/ShareReferralButton';
 import { useUserStore } from '../../store/userStore';
 import { getGuestToken } from '../../utils/guestToken';
 import {
@@ -39,7 +40,7 @@ interface CommentsState {
   loadingMore: boolean;
 }
 
-export default function PredictionsScreen({ navigation }: any) {
+export default function PredictionsScreen({ navigation, route }: any) {
   const user = useUserStore((s) => s.user);
   const [predictions, setPredictions] = useState<PredictionSummaryDto[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -75,6 +76,14 @@ export default function PredictionsScreen({ navigation }: any) {
       Alert.alert("Couldn't open prediction game", e instanceof Error ? e.message : 'Please try again.');
     }
   };
+
+  // Opened from a link or a push for one specific game: open it directly.
+  const linkedSlug: string | undefined = route?.params?.slug;
+  useEffect(() => {
+    if (linkedSlug) loadDetail(linkedSlug);
+    // loadDetail is recreated every render; only a new link should re-run this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedSlug]);
 
   const backToList = () => {
     setActive(null);
@@ -311,6 +320,7 @@ export default function PredictionsScreen({ navigation }: any) {
               </Pressable>
               <Text style={styles.screenTitle}>{active.name}</Text>
               {!!active.description && <Text style={styles.subtitle}>{active.description}</Text>}
+              <ShareReferralButton context={`Play the ${active.name} prediction game`} />
             </View>
           }
           ListFooterComponent={
@@ -414,6 +424,7 @@ export default function PredictionsScreen({ navigation }: any) {
               <Text style={styles.backText}>Back</Text>
             </Pressable>
             <Text style={styles.screenTitle}>Predictions</Text>
+            <ShareReferralButton context="Play the prediction game" />
           </View>
         }
         ListEmptyComponent={

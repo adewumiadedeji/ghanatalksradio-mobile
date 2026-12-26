@@ -3,7 +3,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { View, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator, Linking } from 'react-native';
 
 import { useUserStore } from '../store/userStore';
 import { useRadioStore } from '../store/radioStore';
@@ -38,6 +38,9 @@ import SurveyListScreen from '../screens/engagements/SurveyListScreen';
 import SurveyTakeScreen from '../screens/engagements/SurveyTakeScreen';
 import CpxSurveyListScreen from '../screens/engagements/CpxSurveyListScreen';
 import CpxSurveyWebViewScreen from '../screens/engagements/CpxSurveyWebViewScreen';
+import ReferralScreen from '../screens/engagements/ReferralScreen';
+import { captureReferralFromClipboardOnce, captureReferralFromUrl } from '../utils/pendingReferral';
+import { linking } from './linking';
 import WalletScreen from '../screens/engagements/WalletScreen';
 import CashOutScreen from '../screens/engagements/CashOutScreen';
 import PollsScreen from '../screens/engagements/PollsScreen';
@@ -119,33 +122,6 @@ function AuthNavigator({ route }: any) {
   );
 }
 
-/**
- * React Navigation's own URL-to-screen routing - distinct from (and on
- * top of) the OS-level Universal Links (iOS)/App Links (Android)
- * verification already configured via AppLinksController in
- * ghanatalksradio-laravel-web (apple-app-site-association/assetlinks.json,
- * covering the whole https://ghanatalksradio.com/* site). That OS-level
- * config is what lets a real https:// link open this app at all instead
- * of a browser; this `linking` prop is what tells React Navigation which
- * screen to show once it does. No other screen in this app has a path
- * mapping yet (opening any other ghanatalksradio.com link in the app
- * today just lands on the default Main tab) - scoped here specifically
- * for Survey since that's the one feature that needs a real deep link
- * target (SurveyPlatform.tsx's web "Take survey" link navigates to
- * /surveys/native/{id} as a real, non-SPA anchor specifically so the OS
- * gets a chance to intercept it - see that page's own docblock).
- */
-const linking = {
-  prefixes: ['https://ghanatalksradio.com', 'https://www.ghanatalksradio.com'],
-  config: {
-    screens: {
-      Surveys: 'surveys',
-      SurveyList: 'surveys/:platformCode',
-      SurveyTake: 'surveys/native/:surveyId',
-    },
-  },
-};
-
 export default function RootNavigator() {
   const hasHydrated = useUserStore((s) => s.hasHydrated);
   const initReconnectWatcher = useRadioStore((s) => s.initReconnectWatcher);
@@ -161,6 +137,29 @@ export default function RootNavigator() {
     initKickWatcher();
     initVideoLivePoll();
   }, [initReconnectWatcher, initAudioInterruptionWatcher, initPlaybackStateWatcher, initKickWatcher, initVideoLivePoll]);
+
+  const hasUser = useUserStore((s) => !!s.user);
+
+  // A shared https://ghanatalksradio.com/join/{CODE} link: the OS opens the
+  // app straight from it (App Links / Universal Links, already configured
+  // for the whole site) - remember the code until the member signs up. See
+  // utils/pendingReferral.ts, which also covers the not-installed-yet case.
+  useEffect(() => {
+    Linking.getInitialURL().then((url) => captureReferralFromUrl(url)).catch(() => {});
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      captureReferralFromUrl(url);
+    });
+
+    return () => subscription.remove();
+  }, []);
+
+  // Fresh install from the website's /join page: its clipboard hand-off.
+  // Only for someone with no account yet, and only once per install.
+  useEffect(() => {
+    if (hasHydrated && !hasUser) {
+      captureReferralFromClipboardOnce();
+    }
+  }, [hasHydrated, hasUser]);
 
   if (!hasHydrated) {
     return (
@@ -219,11 +218,10 @@ export default function RootNavigator() {
           options={{ presentation: 'modal' }}
         />
         <RootStack.Screen name="Wallet" component={WalletScreen} />
-        <RootStack.Screen
-          name="CashOut"
-          component={CashOutScreen}
-          options={{ presentation: 'modal' }}
-        />
+        <RootStack.Screen name="Referral" component={ReferralScreen} />
+        {/* A regular pushed screen, not a modal: it opens its own searchable bank list
+            as a modal, and a modal on top of a modal is a poor experience. */}
+        <RootStack.Screen name="CashOut" component={CashOutScreen} />
         <RootStack.Screen name="Polls" component={PollsScreen} />
         <RootStack.Screen name="Jobs" component={JobsScreen} />
         <RootStack.Screen name="JobDetail" component={JobDetailScreen} options={{ presentation: 'modal' }} />

@@ -60,19 +60,48 @@ async function request<T>(
 export interface WalletCountryDto {
   code: string;
   name: string;
+  /** What the member is paid in: their local currency, or USD for "Other countries". */
   currency: string;
+  /** 'auto' = sent automatically through Flutterwave in local currency; 'manual' = "Other countries": paid in USD by our team after review. Optional so an older server still works (treated as auto). */
+  mode?: 'auto' | 'manual';
+  /** True where we can't look the account holder's name up ourselves - the member types it, and the request is reviewed before it's paid. */
+  needs_account_name?: boolean;
+  dial_code?: string | null;
 }
 
 export interface WalletDestinationDto {
   code: string;
   name: string;
   type: 'bank' | 'mobile-money';
+  /** A quick-pick badge: the most-used options, flagged by the server. Absent on an older server. */
+  featured?: boolean;
+}
+
+/** Referral points, shown in the wallet so it's the one place a member manages what they've earned. Points only become withdrawable cash once moved into Available (redeemReferralPoints). */
+export interface WalletReferralDto {
+  /** False until staff set up a Referral commission rule. */
+  program_active: boolean;
+  /** One-time points paid per friend who stays for the qualifying period. */
+  bonus_points: number | null;
+  window_months: number | null;
+  points_per_usd: number | null;
+  /** Earned and ready to move into the wallet. */
+  redeemable_points: number;
+  redeemable_minor: number;
+  /** Still on their way: the bonus for each friend who hasn't finished the qualifying period yet. */
+  pending_points: number;
+  /** Every point earned (welcome bonus, quizzes, predictions...) - leaderboard points. Informational: only referral points can be cashed. */
+  total_points?: number;
 }
 
 export interface WalletDto {
   pending_minor: number;
   available_minor: number;
   paid_minor: number;
+  /** Admin-set minimum AVAILABLE balance needed before a cash-out can be requested; 0 = none. Optional so an older server that doesn't send it still works. */
+  minimum_withdrawal_minor?: number;
+  /** Optional so an older server that doesn't send it still works. */
+  referral?: WalletReferralDto;
   countries: WalletCountryDto[];
 }
 
@@ -89,6 +118,9 @@ export interface PayoutHistoryItemDto {
   status: string;
   destination_name: string;
   destination_number_masked: string;
+  /** What this payout is paid in (local currency, or USD for "Other countries"). Optional so an older server still works. */
+  payout_currency?: string;
+  payout_mode?: 'auto' | 'manual';
   created_at: string;
 }
 
@@ -124,7 +156,8 @@ export async function initiateCashout(
   country: string,
   destinationCode: string,
   destinationName: string,
-  destinationNumber: string
+  destinationNumber: string,
+  accountName?: string
 ): Promise<string> {
   const res = await request<null>('/payouts/cashout', 'POST', token, {
     amount,
@@ -132,8 +165,33 @@ export async function initiateCashout(
     destination_code: destinationCode,
     destination_name: destinationName,
     destination_number: destinationNumber,
+    // Only sent where we can't look the name up ourselves.
+    ...(accountName ? { account_name: accountName } : {}),
   });
   return res.message;
+}
+
+/** What "is this account yours?" found - see verifyPayoutAccount(). */
+export interface AccountVerificationDto {
+  /** False where we can't look the account holder's name up (every country except Ghana and Nigeria) - the member types it instead. */
+  verifiable: boolean;
+  /** The name the bank/mobile-money provider has on file for the account. The member confirms it's theirs; it is NOT compared with the name they signed up with (sign-up names are free text). */
+  account_name: string | null;
+}
+
+/** Looks up whose account this is (Ghana/Nigeria) so the member can confirm it's theirs BEFORE asking for a code. The cash-out repeats the check server-side regardless. */
+export async function verifyPayoutAccount(
+  token: string,
+  country: string,
+  destinationCode: string,
+  destinationNumber: string
+): Promise<AccountVerificationDto> {
+  const res = await request<AccountVerificationDto>('/payouts/verify-account', 'POST', token, {
+    country,
+    destination_code: destinationCode,
+    destination_number: destinationNumber,
+  });
+  return res.data;
 }
 
 export async function resendCashoutCode(token: string): Promise<string> {

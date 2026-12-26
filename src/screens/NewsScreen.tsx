@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {  View,
   Text,
   Image,
@@ -6,7 +6,8 @@ import {  View,
   Pressable,
   StyleSheet,
   ScrollView,
-  ActivityIndicator,} from 'react-native';
+  ActivityIndicator,
+  Alert,} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { Badge } from '../components/UI';
@@ -16,6 +17,7 @@ import { COLORS, SPACING, RADIUS } from '../theme/colors';
 import { useUserStore } from '../store/userStore';
 import { useNewsFeed, useCategories } from '../services/queries';
 import { Article } from '../types';
+import { fetchPostBySlug, mapWPPostToArticle } from '../services/api';
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus';
 import { withAds } from '../utils/adFeed';
 
@@ -23,7 +25,7 @@ import { withAds } from '../utils/adFeed';
 // in-feed ad cadence.
 const AD_INTERVAL = 6;
 
-export default function NewsScreen({ navigation }: any) {
+export default function NewsScreen({ navigation, route }: any) {
   const user = useUserStore((s) => s.user);
   const toggleBookmark = useUserStore((s) => s.toggleBookmark);
 
@@ -33,6 +35,26 @@ export default function NewsScreen({ navigation }: any) {
   // in the backend audit) - kept as a local, cosmetic counter like the original
   // Stitch prototype's isLikedMap.
   const [localLikes, setLocalLikes] = useState<Record<string, number>>({});
+
+  // Opened from a link (/post/{slug} - an email, a share, a search result):
+  // open that exact article, not just the feed.
+  const linkedSlug: string | undefined = route?.params?.slug;
+  useEffect(() => {
+    if (!linkedSlug) return;
+    let cancelled = false;
+    fetchPostBySlug(linkedSlug)
+      .then((post) => {
+        if (cancelled) return;
+        if (post) setActiveArticle(mapWPPostToArticle(post));
+        else Alert.alert('Article not found', 'This article may have been removed.');
+      })
+      .catch(() => {
+        if (!cancelled) Alert.alert("Couldn't open article", 'Please check your connection and try again.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [linkedSlug]);
 
   const { data: categories } = useCategories();
   const {

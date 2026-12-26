@@ -55,6 +55,14 @@ export async function fetchPostsByCategory(
   return { posts, totalPages, page };
 }
 
+/** One post by its slug - the same slug the website uses in /post/{slug}. Null when no such post exists. */
+export async function fetchPostBySlug(slug: string): Promise<WPPost | null> {
+  const res = await fetch(`${WP_API_BASE}/posts?slug=${encodeURIComponent(slug)}&_embed=true`);
+  if (!res.ok) throw new Error(`Failed to fetch post: ${res.status}`);
+  const posts: WPPost[] = await res.json();
+  return posts[0] ?? null;
+}
+
 export async function searchPosts(query: string): Promise<WPPost[]> {
   if (!query.trim()) return [];
   const res = await fetch(

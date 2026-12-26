@@ -1,12 +1,13 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { PrimaryButton } from '../../components/UI';
+import { PrimaryButton, SecondaryButton } from '../../components/UI';
 import { COLORS, SPACING, RADIUS } from '../../theme/colors';
 import { useUserStore } from '../../store/userStore';
 import { fetchWallet, fetchMyPayouts, WalletDto, PayoutHistoryItemDto } from '../../services/walletApi';
+import { redeemReferralPoints } from '../../services/referralApi';
 
 function formatUsd(minor: number): string {
   return `$${(minor / 100).toFixed(2)}`;
@@ -34,6 +35,10 @@ export default function WalletScreen({ navigation }: any) {
   const [payouts, setPayouts] = useState<PayoutHistoryItemDto[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [redeeming, setRedeeming] = useState(false);
+
+  const minimumMinor = wallet?.minimum_withdrawal_minor ?? 0;
+  const belowMinimum = minimumMinor > 0 && (wallet?.available_minor ?? 0) < minimumMinor;
 
   const load = useCallback(() => {
     if (!user?.token) {
@@ -52,6 +57,35 @@ export default function WalletScreen({ navigation }: any) {
   }, [user?.token]);
 
   useFocusEffect(load);
+
+  const referral = wallet?.referral;
+  // Always shown once the server sends it, even at zero - a card that only appears
+  // sometimes reads as "points aren't a thing here". What it SAYS adapts instead.
+  const showReferralCard = !!referral;
+
+  const confirmRedeem = () => {
+    if (!user?.token || !referral || referral.redeemable_points < 1 || redeeming) return;
+    Alert.alert(
+      'Move points to your wallet?',
+      `${referral.redeemable_points.toLocaleString()} points will become ${formatUsd(referral.redeemable_minor)} in your wallet, ready to cash out.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Move to wallet',
+          onPress: () => {
+            setRedeeming(true);
+            redeemReferralPoints(user.token, referral.redeemable_points)
+              .then((result) => {
+                Alert.alert('Done', `${formatUsd(result.amount_minor)} was added to your wallet.`);
+                load();
+              })
+              .catch((err) => Alert.alert("Couldn't move your points", err instanceof Error ? err.message : 'Please try again.'))
+              .finally(() => setRedeeming(false));
+          },
+        },
+      ]
+    );
+  };
 
   if (!user) {
     return (
@@ -96,18 +130,63 @@ export default function WalletScreen({ navigation }: any) {
                       <Text style={styles.subBalanceValue}>{formatUsd(wallet.paid_minor)}</Text>
                     </View>
                   </View>
+                  {minimumMinor > 0 && (
+                    <Text style={styles.minimumHint}>
+                      {belowMinimum
+                        ? `You need at least ${formatUsd(minimumMinor)} available to cash out - ${formatUsd(minimumMinor - wallet.available_minor)} to go.`
+                        : `Minimum to cash out: ${formatUsd(minimumMinor)}`}
+                    </Text>
+                  )}
                   <PrimaryButton
                     title="Cash Out"
                     onPress={() =>
                       navigation.navigate('CashOut', {
                         availableMinor: wallet.available_minor,
+                        minimumMinor,
                         countries: wallet.countries,
                       })
                     }
-                    disabled={wallet.available_minor <= 0 || wallet.countries.length === 0}
+                    disabled={wallet.available_minor <= 0 || belowMinimum || wallet.countries.length === 0}
                     style={{ marginTop: SPACING.md }}
                   />
                 </View>
+                {showReferralCard && referral && (
+                  <View style={styles.balanceCard}>
+                    <Text style={styles.balanceLabel}>Referral points</Text>
+                    <Text style={styles.pointsAmount}>{referral.redeemable_points.toLocaleString()} pts</Text>
+                    {referral.points_per_usd ? (
+                      <Text style={styles.subBalanceLabel}>
+                        Worth {formatUsd(referral.redeemable_minor)} · {referral.points_per_usd.toLocaleString()} points = $1
+                      </Text>
+                    ) : null}
+                    {referral.program_active ? (
+                      <Text style={styles.minimumHint}>
+                        {referral.pending_points > 0
+                          ? `${referral.pending_points.toLocaleString()} more points on the way from friends still completing their first ${referral.window_months ?? ''} months. `
+                          : ''}
+                        Invite a friend: when they stay {referral.window_months} month{referral.window_months === 1 ? '' : 's'}, you earn {referral.bonus_points} points you can turn into cash.
+                      </Text>
+                    ) : (
+                      <Text style={styles.minimumHint}>Invite friends with your personal link. Referral rewards will show here.</Text>
+                    )}
+                    {!!referral.total_points && referral.total_points > referral.redeemable_points && (
+                      <Text style={styles.minimumHint}>
+                        You've earned {referral.total_points.toLocaleString()} points in total. Only referral points above can be turned into cash - the rest count towards the leaderboard.
+                      </Text>
+                    )}
+                    <PrimaryButton
+                      title={redeeming ? 'Moving...' : 'Move to wallet'}
+                      onPress={confirmRedeem}
+                      disabled={redeeming || referral.redeemable_points < 1 || !referral.points_per_usd}
+                      style={{ marginTop: SPACING.md }}
+                    />
+                    <SecondaryButton
+                      title="Refer & Earn"
+                      onPress={() => navigation.navigate('Referral')}
+                      style={{ marginTop: SPACING.sm }}
+                    />
+                  </View>
+                )}
                 <Text style={styles.sectionTitle}>Payout History</Text>
               </>
             ) : null}
@@ -122,6 +201,7 @@ export default function WalletScreen({ navigation }: any) {
               <Text style={styles.payoutAmount}>{formatUsd(item.net_amount_minor)}</Text>
               <Text style={styles.payoutDestination}>
                 {item.destination_name} • {item.destination_number_masked}
+                {item.payout_currency ? ` • paid in ${item.payout_currency}` : ''}
               </Text>
             </View>
             <Text style={styles.payoutStatus}>{STATUS_LABELS[item.status] ?? item.status}</Text>
@@ -133,6 +213,7 @@ export default function WalletScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
+  minimumHint: { fontSize: 12, color: COLORS.onSurfaceVariant, marginTop: SPACING.sm },
   flex: { flex: 1, backgroundColor: COLORS.surface },
   centered: { alignItems: 'center', justifyContent: 'center', padding: SPACING.lg },
   listContent: { padding: SPACING.md, gap: SPACING.xs },
@@ -148,6 +229,7 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
   },
   balanceLabel: { fontSize: 13, color: COLORS.onSurfaceVariant },
+  pointsAmount: { fontSize: 26, fontWeight: '800', color: COLORS.onSurface, marginTop: 2 },
   balanceAmount: { fontSize: 32, fontWeight: '800', color: COLORS.onSurface, marginTop: 2 },
   subBalanceRow: { flexDirection: 'row', gap: SPACING.xl, marginTop: SPACING.md },
   subBalanceLabel: { fontSize: 12, color: COLORS.onSurfaceVariant },
